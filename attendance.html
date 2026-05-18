@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>考勤记工天系统</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: system-ui, 'Segoe UI', sans-serif; background: #f0f2f5; padding: 16px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { background: white; border-radius: 24px; padding: 16px 20px; margin-bottom: 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .title { font-size: 1.5rem; font-weight: 600; color: #1e3a5f; }
+        .month-nav { display: flex; gap: 12px; align-items: center; }
+        .month-nav button { background: #e9ecef; border: none; padding: 8px 16px; border-radius: 40px; cursor: pointer; }
+        .month-nav span { font-size: 1.2rem; font-weight: 500; min-width: 140px; text-align: center; }
+        .btn-icon { background: #2d5f7e; color: white; border: none; border-radius: 40px; padding: 8px 16px; cursor: pointer; }
+        .card { background: white; border-radius: 24px; padding: 16px 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 12px; margin-bottom: 16px; }
+        .stat-card { background: #f8f9fc; border-radius: 20px; padding: 12px; text-align: center; }
+        .stat-label { font-size: 0.75rem; color: #6c757d; }
+        .stat-value { font-size: 1.4rem; font-weight: 700; color: #1e3a5f; }
+        .calendar { background: white; border-radius: 24px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); background: #eef2f8; text-align: center; font-weight: 600; padding: 10px 0; }
+        .days { display: grid; grid-template-columns: repeat(7, 1fr); }
+        .day-cell { min-height: 90px; border-bottom: 1px solid #edf2f7; border-right: 1px solid #edf2f7; padding: 8px; cursor: pointer; transition: 0.1s; }
+        .day-cell:hover { background: #f1f5f9; }
+        .day-number { font-weight: 600; margin-bottom: 6px; }
+        .work-status { font-size: 0.7rem; background: #e2e8f0; border-radius: 20px; padding: 2px 6px; display: inline-block; margin-top: 4px; }
+        .status-rest { background: #fee2e2; color: #b91c1c; }
+        .status-work { background: #dcfce7; color: #15803d; }
+        .status-half { background: #fff3bf; color: #b45309; }
+        .overtime-badge { font-size: 0.65rem; color: #2563eb; margin-top: 4px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); align-items: center; justify-content: center; z-index: 1000; }
+        .modal-content { background: white; border-radius: 32px; width: 90%; max-width: 500px; max-height: 85vh; overflow-y: auto; padding: 24px; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .form-group { margin-bottom: 16px; }
+        label { display: block; font-size: 0.8rem; font-weight: 500; margin-bottom: 4px; color: #4a5568; }
+        select, input { width: 100%; padding: 10px 12px; border-radius: 16px; border: 1px solid #cbd5e1; font-size: 0.9rem; }
+        .btn-primary { background: #2d5f7e; color: white; border: none; padding: 10px 20px; border-radius: 40px; font-weight: 600; cursor: pointer; }
+        .btn-secondary { background: #e2e8f0; border: none; padding: 10px 20px; border-radius: 40px; cursor: pointer; }
+        .flex-between { display: flex; justify-content: space-between; gap: 12px; }
+        hr { margin: 16px 0; }
+        .project-badge { background: #e2e8f0; border-radius: 20px; padding: 2px 8px; font-size: 0.7rem; display: inline-block; }
+        @media (max-width: 700px) { .day-cell { min-height: 70px; padding: 4px; } .stats-grid { grid-template-columns: 1fr 1fr; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="title">📋 考勤记工天</div>
+        <div class="month-nav">
+            <button id="prevMonthBtn">◀ 上月</button>
+            <span id="monthYear"></span>
+            <button id="nextMonthBtn">下月 ▶</button>
+        </div>
+        <button id="settingsBtn" class="btn-icon">⚙️ 项目</button>
+    </div>
+
+    <div class="stats-grid" id="statsContainer">
+        <div class="stat-card"><div class="stat-label">总工天</div><div class="stat-value" id="totalWorkDays">0</div></div>
+        <div class="stat-card"><div class="stat-label">总加班(小时)</div><div class="stat-value" id="totalOvertime">0</div></div>
+    </div>
+
+    <div class="card">
+        <div class="flex-between" style="align-items: center;">
+            <h3>📁 工程项目 <span id="currentProjectName" class="project-badge"></span></h3>
+            <button id="manageProjectsBtn" class="btn-secondary" style="padding:6px 12px;">管理项目</button>
+        </div>
+        <select id="projectSelect" style="margin-top: 8px;"></select>
+    </div>
+
+    <div class="calendar">
+        <div class="weekdays">
+            <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+        </div>
+        <div id="calendarDays" class="days"></div>
+    </div>
+</div>
+
+<!-- 每日编辑模态框 -->
+<div id="dayModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="modalDateTitle"></h3>
+            <button id="closeModalBtn" style="background:none; border:none; font-size:24px;">&times;</button>
+        </div>
+        <form id="dayForm">
+            <div class="form-group">
+                <label>出勤类型</label>
+                <select id="workType">
+                    <option value="full">全天</option>
+                    <option value="morning">上午</option>
+                    <option value="afternoon">下午</option>
+                    <option value="rest">休息</option>
+                </select>
+            </div>
+            <div class="form-group" id="restReasonGroup" style="display:none;">
+                <label>休息原因</label>
+                <select id="restReason">
+                    <option value="normal">正常休假</option>
+                    <option value="holiday">节假</option>
+                    <option value="sick">生病</option>
+                    <option value="other">其他</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>加班小时 (小时)</label>
+                <input type="number" id="overtimeHours" step="0.5" value="0">
+            </div>
+            <div class="flex-between">
+                <button type="button" id="deleteDayBtn" class="btn-secondary" style="background:#fee2e2; color:#b91c1c;">删除记录</button>
+                <button type="submit" class="btn-primary">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 项目管理模态框 -->
+<div id="projectModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>工程项目管理</h3>
+            <button id="closeProjectBtn" style="background:none; border:none; font-size:24px;">&times;</button>
+        </div>
+        <div id="projectList"></div>
+        <div class="flex-between" style="margin-top: 16px;">
+            <input type="text" id="newProjectName" placeholder="新项目名称" style="flex:1;">
+            <button id="addProjectBtn" class="btn-primary">添加</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:3000/api';  // 部署时改为线上后端地址
+    let currentProjectId = null;
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth();
+    let recordsMap = {}; // 存储当月记录 { "2025-05-01": { work_type, rest_reason, overtime_hours } }
+
+    // 加载项目列表
+    async function loadProjects() {
+        const res = await fetch(`${API_BASE}/projects`);
+        const projects = await res.json();
+        const select = document.getElementById('projectSelect');
+        select.innerHTML = '';
+        projects.forEach(proj => {
+            const opt = document.createElement('option');
+            opt.value = proj.id;
+            opt.textContent = proj.name;
+            select.appendChild(opt);
+        });
+        if (!currentProjectId && projects.length) currentProjectId = projects[0].id;
+        if (currentProjectId) {
+            select.value = currentProjectId;
+            const currentProj = projects.find(p => p.id == currentProjectId);
+            document.getElementById('currentProjectName').innerText = currentProj ? currentProj.name : '';
+        }
+        await loadRecords();
+        await loadStatistics();
+    }
+
+    // 加载当月记录
+    async function loadRecords() {
+        if (!currentProjectId) return;
+        const yearMonth = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}`;
+        const res = await fetch(`${API_BASE}/records?projectId=${currentProjectId}&yearMonth=${yearMonth}`);
+        recordsMap = await res.json();
+        renderCalendar();
+    }
+
+    // 加载统计数据
+    async function loadStatistics() {
+        if (!currentProjectId) return;
+        const res = await fetch(`${API_BASE}/statistics?projectId=${currentProjectId}`);
+        const data = await res.json();
+        document.getElementById('totalWorkDays').innerText = data.totalWorkDays.toFixed(1);
+        document.getElementById('totalOvertime').innerText = data.totalOvertime.toFixed(1);
+    }
+
+    // 渲染日历
+    function renderCalendar() {
+        const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
+        const startWeekday = firstDayOfMonth.getDay();
+        const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+        const container = document.getElementById('calendarDays');
+        container.innerHTML = '';
+        for (let i = 0; i < startWeekday; i++) {
+            const emptyDiv = document.createElement('div');
+            emptyDiv.className = 'day-cell';
+            emptyDiv.style.background = '#f9f9fb';
+            container.appendChild(emptyDiv);
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+            const dateStr = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+            const record = recordsMap[dateStr] || {};
+            const workType = record.work_type || 'full';
+            const restReason = record.rest_reason;
+            const overtime = record.overtime_hours || 0;
+            const dayDiv = document.createElement('div');
+            dayDiv.className = 'day-cell';
+            let statusClass = '';
+            let statusText = '';
+            if (workType === 'rest') {
+                statusClass = 'status-rest';
+                statusText = '休息';
+                if (restReason) statusText += `(${restReason})`;
+            } else if (workType === 'full') {
+                statusClass = 'status-work';
+                statusText = '全天';
+            } else {
+                statusClass = 'status-half';
+                statusText = workType === 'morning' ? '上午' : '下午';
+            }
+            dayDiv.innerHTML = `
+                <div class="day-number">${d}</div>
+                <div class="work-status ${statusClass}">${statusText}</div>
+                ${overtime > 0 ? `<div class="overtime-badge">加班 ${overtime}h</div>` : ''}
+            `;
+            dayDiv.addEventListener('click', () => openDayModal(dateStr, record));
+            container.appendChild(dayDiv);
+        }
+        document.getElementById('monthYear').innerText = `${currentYear}年 ${currentMonth+1}月`;
+    }
+
+    // 打开每日编辑
+    let currentEditDate = null;
+    function openDayModal(dateStr, record) {
+        currentEditDate = dateStr;
+        document.getElementById('modalDateTitle').innerText = dateStr;
+        document.getElementById('workType').value = record.work_type || 'full';
+        document.getElementById('restReason').value = record.rest_reason || 'normal';
+        document.getElementById('overtimeHours').value = record.overtime_hours || 0;
+        const restGroup = document.getElementById('restReasonGroup');
+        if ((record.work_type || 'full') === 'rest') restGroup.style.display = 'block';
+        else restGroup.style.display = 'none';
+        document.getElementById('dayModal').style.display = 'flex';
+        // 监听workType变化显示/隐藏休息原因
+        const workTypeSelect = document.getElementById('workType');
+        const toggleRest = () => {
+            if (workTypeSelect.value === 'rest') restGroup.style.display = 'block';
+            else restGroup.style.display = 'none';
+        };
+        workTypeSelect.onchange = toggleRest;
+        toggleRest();
+    }
+
+    async function saveCurrentDay() {
+        if (!currentEditDate || !currentProjectId) return;
+        const workType = document.getElementById('workType').value;
+        let restReason = document.getElementById('restReason').value;
+        if (workType !== 'rest') restReason = '';
+        const overtimeHours = parseFloat(document.getElementById('overtimeHours').value) || 0;
+        const res = await fetch(`${API_BASE}/records`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                projectId: currentProjectId,
+                recordDate: currentEditDate,
+                workType,
+                restReason,
+                overtimeHours
+            })
+        });
+        if (res.ok) {
+            await loadRecords();
+            await loadStatistics();
+            document.getElementById('dayModal').style.display = 'none';
+        } else {
+            alert('保存失败');
+        }
+    }
+
+    async function deleteCurrentDay() {
+        if (!currentEditDate || !currentProjectId) return;
+        if (!confirm('确认删除当天的考勤记录？')) return;
+        const res = await fetch(`${API_BASE}/records`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                projectId: currentProjectId,
+                recordDate: currentEditDate
+            })
+        });
+        if (res.ok) {
+            await loadRecords();
+            await loadStatistics();
+            document.getElementById('dayModal').style.display = 'none';
+        } else {
+            alert('删除失败');
+        }
+    }
+
+    // 项目管理
+    async function openProjectModal() {
+        const res = await fetch(`${API_BASE}/projects`);
+        const projects = await res.json();
+        const container = document.getElementById('projectList');
+        container.innerHTML = '';
+        projects.forEach(proj => {
+            const div = document.createElement('div');
+            div.style.display = 'flex';
+            div.style.justifyContent = 'space-between';
+            div.style.alignItems = 'center';
+            div.style.padding = '8px 0';
+            div.style.borderBottom = '1px solid #e2e8f0';
+            div.innerHTML = `
+                <span>${proj.name}</span>
+                <div>
+                    <button class="btn-secondary" data-id="${proj.id}" onclick="switchToProject(${proj.id})">切换</button>
+                    ${proj.id !== 1 ? `<button class="btn-secondary" style="margin-left:8px;" data-id="${proj.id}" onclick="deleteProject(${proj.id})">删除</button>` : ''}
+                </div>
+            `;
+            container.appendChild(div);
+        });
+        document.getElementById('projectModal').style.display = 'flex';
+    }
+
+    window.switchToProject = async function(id) {
+        currentProjectId = id;
+        document.getElementById('projectSelect').value = id;
+        const projName = Array.from(document.getElementById('projectSelect').options).find(opt => opt.value == id)?.text;
+        document.getElementById('currentProjectName').innerText = projName || '';
+        await loadRecords();
+        await loadStatistics();
+        document.getElementById('projectModal').style.display = 'none';
+    };
+
+    window.deleteProject = async function(id) {
+        if (!confirm('删除项目会同时删除该项目下所有考勤记录，确定吗？')) return;
+        const res = await fetch(`${API_BASE}/projects/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+            await loadProjects();
+            if (currentProjectId == id) {
+                const select = document.getElementById('projectSelect');
+                if (select.options.length) currentProjectId = select.options[0].value;
+                else currentProjectId = null;
+            }
+            await loadRecords();
+            await loadStatistics();
+        } else {
+            alert('删除失败');
+        }
+    };
+
+    async function addProject() {
+        const nameInput = document.getElementById('newProjectName');
+        const name = nameInput.value.trim();
+        if (!name) return;
+        const res = await fetch(`${API_BASE}/projects`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name })
+        });
+        if (res.ok) {
+            nameInput.value = '';
+            await loadProjects();
+        } else {
+            const data = await res.json();
+            alert(data.error || '添加失败');
+        }
+    }
+
+    // 事件绑定
+    document.getElementById('prevMonthBtn').onclick = () => {
+        currentMonth--;
+        if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+        loadRecords();
+    };
+    document.getElementById('nextMonthBtn').onclick = () => {
+        currentMonth++;
+        if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+        loadRecords();
+    };
+    document.getElementById('settingsBtn').onclick = openProjectModal;
+    document.getElementById('manageProjectsBtn').onclick = openProjectModal;
+    document.getElementById('closeProjectBtn').onclick = () => document.getElementById('projectModal').style.display = 'none';
+    document.getElementById('addProjectBtn').onclick = addProject;
+    document.getElementById('closeModalBtn').onclick = () => document.getElementById('dayModal').style.display = 'none';
+    document.getElementById('deleteDayBtn').onclick = deleteCurrentDay;
+    document.getElementById('dayForm').onsubmit = (e) => { e.preventDefault(); saveCurrentDay(); };
+    document.getElementById('projectSelect').onchange = (e) => {
+        currentProjectId = e.target.value;
+        const selectedText = e.target.options[e.target.selectedIndex].text;
+        document.getElementById('currentProjectName').innerText = selectedText;
+        loadRecords();
+        loadStatistics();
+    };
+
+    // 初始化
+    loadProjects();
+</script>
+</body>
+</html>
