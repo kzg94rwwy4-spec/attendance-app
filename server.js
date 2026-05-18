@@ -19,7 +19,7 @@ const pool = mysql.createPool({
     connectionLimit: 10,
     queueLimit: 0
 });
-});
+
 const promisePool = pool.promise();
 
 // ========== 自动创建表结构 ==========
