@@ -46,7 +46,7 @@ const initSQL = `
 
     INSERT IGNORE INTO projects (name) VALUES ('默认项目');
 `;
-promisePool.query(initSQL).catch(console.error);
+//promisePool.query(initSQL).catch(console.error);
 // =================================
 
 // ---------- 工程项目 API ----------
