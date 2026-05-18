@@ -25,8 +25,25 @@ const promisePool = pool.promise();
 
 // ========== 自动创建表结构 ==========
 const initSQL = `
-    CREATE TABLE IF NOT EXISTS projects (...);
-    CREATE TABLE IF NOT EXISTS attendance_records (...);
+    CREATE TABLE IF NOT EXISTS projects (
+        id INT PRIMARY KEY AUTO_INCREMENT,
+        name VARCHAR(100) NOT NULL UNIQUE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS attendance_records (
+        id INT PRIMARY KEY AUTO_INCREMENT,
+        project_id INT NOT NULL,
+        record_date DATE NOT NULL,
+        work_type ENUM('full', 'morning', 'afternoon', 'rest') NOT NULL,
+        rest_reason ENUM('normal', 'holiday', 'sick', 'other') NULL,
+        overtime_hours DECIMAL(4,1) DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY unique_record (project_id, record_date),
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
+
     INSERT IGNORE INTO projects (name) VALUES ('默认项目');
 `;
 promisePool.query(initSQL).catch(console.error);
