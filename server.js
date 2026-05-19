@@ -98,10 +98,15 @@ app.get('/api/records', async (req, res) => {
     const endDate = `${yearMonth}-${new Date(new Date(yearMonth).getFullYear(), new Date(yearMonth).getMonth() + 1, 0).getDate()}`;
     try {
         const [rows] = await promisePool.query(
-            'SELECT * FROM attendance_records WHERE project_id = ? AND record_date BETWEEN ? AND ?',
+            `SELECT 
+                DATE_FORMAT(record_date, '%Y-%m-%d') as record_date,
+                work_type,
+                rest_reason,
+                overtime_hours
+             FROM attendance_records 
+             WHERE project_id = ? AND record_date BETWEEN ? AND ?`,
             [projectId, startDate, endDate]
         );
-        // 转换为前端易用的对象 { "2025-05-01": {...}, ... }
         const recordsMap = {};
         rows.forEach(row => {
             recordsMap[row.record_date] = {
